@@ -20,11 +20,12 @@ import type {
  * این تبدیل را یک‌جا انجام می‌دهند تا بقیه‌ی کد تمیز بماند.
  */
 
-function client(): SupabaseClient {
+function client(): SupabaseClient<any, any, any> {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
+      db: { schema: "arkan" },
       auth: { persistSession: false },
       // مهم: fetch سوپابیس را no-store می‌کنیم تا کش داده‌ی Next عکس لحظه‌ای
       // قدیمی را نگه ندارد؛ وگرنه پست‌های جدید در استودیو دیده نمی‌شوند.
