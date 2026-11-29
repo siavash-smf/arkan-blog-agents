@@ -60,23 +60,59 @@ export type Research = z.infer<typeof ResearchSchema>;
 
 /* ── ۵. ویراستار ────────────────────────────────────────── */
 
+/** امتیاز هر معیار روبریک، ۰ تا ۱۰ */
+export const RubricSchema = z.object({
+  clarity: z.number().min(0).max(10),
+  brandVoice: z.number().min(0).max(10),
+  usefulness: z.number().min(0).max(10),
+  structure: z.number().min(0).max(10),
+  persian: z.number().min(0).max(10),
+});
+
 export const ReviewSchema = z.object({
-  /** امتیاز کل ۰ تا ۱۰۰ */
+  /** امتیاز کل ۰ تا ۱۰۰ — در کد از روبریک حساب می‌شود، نه توسط مدل */
   score: z.number().min(0).max(100),
-  /** امتیاز هر معیار روبریک، ۰ تا ۱۰ */
-  rubric: z.object({
-    clarity: z.number().min(0).max(10),
-    brandVoice: z.number().min(0).max(10),
-    usefulness: z.number().min(0).max(10),
-    structure: z.number().min(0).max(10),
-    persian: z.number().min(0).max(10),
-  }),
+  rubric: RubricSchema,
   /** فهرست مشکلات مشخص که نویسنده باید اصلاح کند */
   issues: z.array(z.string()),
+  /** حکم نهایی — در کد از score حساب می‌شود، نه توسط مدل */
   verdict: z.enum(["approve", "revise"]),
 });
 
 export type Review = z.infer<typeof ReviewSchema>;
+
+/**
+ * آنچه مدل واقعاً باید تولید کند: فقط قضاوت (روبریک + ایرادها).
+ *
+ * ⚠️ درس مهم — کارِ قطعی را به مدل نسپار (همان اصلِ clampText پایین‌تر).
+ *
+ * قبلاً از خود مدل می‌خواستیم که score را حساب کند و بر اساس حد نصاب،
+ * verdict را بگذارد. در اجرای ۱۴ سپتامبر ۲۰۲۶ نتیجه این شد: روبریک
+ * ۸+۷+۸+۸+۸ = ۳۹ → score = ۷۸ که *بالاتر* از حد نصاب ۷۵ بود، ولی مدل چون
+ * همان لحظه ۱۴ ایراد نوشته بود، verdict را "revise" گذاشت و یک دور
+ * بازنویسی اضافه به پایپ‌لاین تحمیل کرد.
+ *
+ * علتش هم روشن است: «۳۹×۲ را حساب کن و با ۷۵ مقایسه کن» یک محاسبه است، نه
+ * یک قضاوت — و مدل زیر فشار فهرست ایرادهایی که تازه نوشته، به سمت "revise"
+ * سوگیری پیدا می‌کند. حساب و شرط، کارِ کد است.
+ *
+ * حالا score و verdict را از مدل نمی‌خواهیم و در finalizeReview می‌سازیم.
+ */
+export const ReviewDraftSchema = z.object({
+  rubric: RubricSchema,
+  issues: z.array(z.string()),
+  // اگر مدل با وجود پرامپت باز هم اینها را فرستاد، نادیده گرفته می‌شوند —
+  // اما نباید باعث شکست اعتبارسنجی شوند.
+  score: z.number().optional(),
+  verdict: z.enum(["approve", "revise"]).optional(),
+});
+
+/** جمع پنج معیار (۰ تا ۵۰) × ۲ = امتیاز ۰ تا ۱۰۰ */
+export function scoreFromRubric(rubric: Record<string, number>): number {
+  const values = Object.values(rubric);
+  const sum = values.reduce((total, n) => total + n, 0);
+  return Math.round(Math.min(100, Math.max(0, (sum / (values.length * 10)) * 100)));
+}
 
 /* ── ۶. متخصص سئو ───────────────────────────────────────── */
 
@@ -307,17 +343,27 @@ export const ReelsScriptSchema = z.object({
 export type ReelsScript = z.infer<typeof ReelsScriptSchema>;
 
 /** روبریک ویراستار اجتماعی — معیارها عمداً با ویراستار بلاگ فرق دارند */
+export const SocialRubricSchema = z.object({
+  hook: z.number().min(0).max(10),
+  platformFit: z.number().min(0).max(10),
+  brandVoice: z.number().min(0).max(10),
+  clarity: z.number().min(0).max(10),
+  persian: z.number().min(0).max(10),
+});
+
 export const SocialReviewSchema = z.object({
   score: z.number().min(0).max(100),
-  rubric: z.object({
-    hook: z.number().min(0).max(10),
-    platformFit: z.number().min(0).max(10),
-    brandVoice: z.number().min(0).max(10),
-    clarity: z.number().min(0).max(10),
-    persian: z.number().min(0).max(10),
-  }),
+  rubric: SocialRubricSchema,
   issues: z.array(z.string()),
   verdict: z.enum(["approve", "revise"]),
+});
+
+/** همان استدلال ReviewDraftSchema، برای ویراستار اجتماعی */
+export const SocialReviewDraftSchema = z.object({
+  rubric: SocialRubricSchema,
+  issues: z.array(z.string()),
+  score: z.number().optional(),
+  verdict: z.enum(["approve", "revise"]).optional(),
 });
 
 export type SocialReview = z.infer<typeof SocialReviewSchema>;

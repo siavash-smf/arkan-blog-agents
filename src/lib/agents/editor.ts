@@ -2,7 +2,7 @@ import "server-only";
 import { runAgentJSON } from "@/lib/ai";
 import { BRAND_VOICE } from "@/lib/company";
 import { lessonsBlockFor } from "./lessons";
-import { ReviewSchema, type Brief, type Review } from "./types";
+import { ReviewDraftSchema, scoreFromRubric, type Brief, type Review } from "./types";
 
 /**
  * ایجنت ۵ — ویراستار (Editor)
@@ -45,20 +45,32 @@ ${input.draft}
 - structure: ساختار — تطابق با بریف، تیترهای درست، مقدمه و جمع‌بندی؟
 - persian: فارسی طبیعی — بدون ترجمه‌زدگی و جمله‌های ماشینی؟
 
-score = مجموع پنج معیار × ۲ (یعنی ۰ تا ۱۰۰).
-اگر score زیر ${APPROVE_THRESHOLD} بود verdict را "revise" بگذار و در issues دقیق بگو چه چیزهایی باید اصلاح شود؛ وگرنه "approve".`;
+برای هر معیار عدد بده و در issues دقیق بگو چه چیزی، کجا، و چطور باید اصلاح شود.
+امتیاز کل و تصمیمِ «تأیید یا بازنویسی» را خودت حساب نکن — آن را کد از روی همین روبریک درمی‌آورد.
+پس نه محافظه‌کار باش و نه سخاوتمند: عددها باید دقیقاً کیفیت متن را نشان بدهند.`;
 
-  return runAgentJSON({
+  const judgement = await runAgentJSON({
     agent: "editor",
     system,
     prompt,
     temperature: 0.3,
-    schema: ReviewSchema,
+    schema: ReviewDraftSchema,
     shapeHint: `{
-  "score": 82,
   "rubric": { "clarity": 8, "brandVoice": 9, "usefulness": 8, "structure": 8, "persian": 8 },
-  "issues": ["ایراد مشخص و قابل اجرا"],
-  "verdict": "approve"
+  "issues": ["ایراد مشخص و قابل اجرا"]
 }`,
   });
+
+  // ── دروازه‌ی کیفیت، در کد ──
+  // امتیاز = جمع روبریک، و حکم = مقایسه با حد نصاب. هر دو قطعی و تکرارپذیر.
+  // تعداد ایرادها عمداً در این تصمیم نقشی ندارد: یک ویراستارِ خوب ممکن است
+  // روی متنی که کیفیتش قابل قبول است هم ده‌ها پیشنهاد بنویسد.
+  const score = scoreFromRubric(judgement.rubric);
+
+  return {
+    score,
+    rubric: judgement.rubric,
+    issues: judgement.issues,
+    verdict: score >= APPROVE_THRESHOLD ? "approve" : "revise",
+  } satisfies Review;
 }

@@ -2,7 +2,12 @@ import "server-only";
 import { runAgentJSON } from "@/lib/ai";
 import { BRAND_VOICE } from "@/lib/company";
 import { lessonsBlockFor } from "./lessons";
-import { SocialReviewSchema, type SocialBrief, type SocialReview } from "./types";
+import {
+  SocialReviewDraftSchema,
+  scoreFromRubric,
+  type SocialBrief,
+  type SocialReview,
+} from "./types";
 import type { SocialCheck } from "./social-checks";
 import type { SocialPlatform } from "@/lib/store";
 
@@ -17,6 +22,9 @@ import type { SocialPlatform } from "@/lib/store";
  * ساختار و سودمندی)، و چک‌های قطعیِ ردشده هم به آن داده می‌شود تا قضاوتش
  * را صرف چیزی که کد از قبل اندازه گرفته نکند — همان تقسیم کاری که بین
  * seo.ts و seo-checks.ts هست.
+ *
+ * ⚠️ مثل ویراستار بلاگ: امتیاز کل و حکم نهایی را کد حساب می‌کند نه مدل.
+ * دلیلش در ReviewDraftSchema (فایل types.ts) آمده.
  */
 
 /**
@@ -76,20 +84,28 @@ ${CHANNEL_RUBRIC[input.channel]}
 - clarity: آیا پیام مرکزی روشن منتقل شده یا در کلی‌گویی گم شده؟
 - persian: فارسی طبیعی — بدون ترجمه‌زدگی و جمله‌های ماشینی؟
 
-score = مجموع پنج معیار × ۲ (یعنی ۰ تا ۱۰۰).
-اگر score زیر ${SOCIAL_APPROVE_THRESHOLD} بود verdict را "revise" بگذار و در issues دقیق بگو چه چیزی باید اصلاح شود؛ وگرنه "approve".`;
+برای هر معیار عدد بده و در issues دقیق بگو چه چیزی، کجا، و چطور باید اصلاح شود.
+امتیاز کل و تصمیمِ «تأیید یا بازنویسی» را خودت حساب نکن — کد از روی همین روبریک درمی‌آورد.`;
 
-  return runAgentJSON({
+  const judgement = await runAgentJSON({
     agent: "social-editor",
     system,
     prompt,
     temperature: 0.3,
-    schema: SocialReviewSchema,
+    schema: SocialReviewDraftSchema,
     shapeHint: `{
-  "score": 78,
   "rubric": { "hook": 8, "platformFit": 8, "brandVoice": 8, "clarity": 7, "persian": 8 },
-  "issues": ["ایراد مشخص و قابل اجرا"],
-  "verdict": "approve"
+  "issues": ["ایراد مشخص و قابل اجرا"]
 }`,
   });
+
+  // دروازه‌ی کیفیت در کد — نه در قضاوت مدل.
+  const score = scoreFromRubric(judgement.rubric);
+
+  return {
+    score,
+    rubric: judgement.rubric,
+    issues: judgement.issues,
+    verdict: score >= SOCIAL_APPROVE_THRESHOLD ? "approve" : "revise",
+  } satisfies SocialReview;
 }

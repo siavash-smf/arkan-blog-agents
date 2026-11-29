@@ -98,7 +98,10 @@ export async function runPipeline(opts: {
       const out = await runEditor({ brief, draft });
       return {
         output: out,
-        summary: `امتیاز ${out.score}/100 — ${out.verdict === "approve" ? "تأیید شد" : `${out.issues.length} ایراد، نیاز به بازنویسی`}`,
+        // تعداد ایرادها را در هر دو حالت نشان می‌دهیم: متنی که تأیید شده هم
+        // ممکن است ده‌ها پیشنهاد داشته باشد — ایراد داشتن یعنی «قابل بهترشدن»،
+        // نه «مردود». تصمیم فقط با امتیاز گرفته می‌شود.
+        summary: `امتیاز ${out.score}/100 (حد نصاب ${APPROVE_THRESHOLD}) — ${out.issues.length} ایراد — ${out.verdict === "approve" ? "تأیید شد" : "نیاز به بازنویسی"}`,
       };
     });
 
@@ -116,7 +119,7 @@ export async function runPipeline(opts: {
         const out = await runEditor({ brief, draft });
         return {
           output: out,
-          summary: `امتیاز ${out.score}/100 — ${out.verdict === "approve" ? "تأیید شد" : "هنوز ایراد دارد"}`,
+          summary: `امتیاز ${out.score}/100 (حد نصاب ${APPROVE_THRESHOLD}) — ${out.issues.length} ایراد — ${out.verdict === "approve" ? "تأیید شد" : "هنوز زیر حد نصاب است"}`,
         };
       });
     }
@@ -138,7 +141,9 @@ export async function runPipeline(opts: {
     });
 
     // ── ۷. ناشر ──
-    const approved = review.verdict === "approve" && review.score >= APPROVE_THRESHOLD;
+    // یک منبع حقیقت: حکم ویراستار خودش از همین مقایسه ساخته شده (editor.ts)،
+    // پس اینجا دوباره با verdict «و» نمی‌کنیم تا دو جای متفاوت برای تصمیم نداشته باشیم.
+    const approved = review.score >= APPROVE_THRESHOLD;
     const post = await step("publisher", "ناشر", async () => {
       const now = new Date().toISOString();
       const p: Post = {
