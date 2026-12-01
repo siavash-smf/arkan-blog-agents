@@ -94,7 +94,7 @@ export function isConfigured(): boolean {
 
 /** مدل پیش‌فرض همه‌ی ایجنت‌ها؛ برای نویسنده می‌توان مدل قوی‌تر جدا تعیین کرد */
 export function defaultModel(): string {
-  return process.env.PIPELINE_MODEL || "google/gemini-2.5-flash";
+  return process.env.PIPELINE_MODEL || "google/gemini-3.8-flash";
 }
 
 export function writerModel(): string {

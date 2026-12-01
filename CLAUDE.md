@@ -39,7 +39,7 @@ npm run build    # تنها راه وارسی بعد از تغییر — تست 
 - `runAgentText` (فقط نویسنده‌ها) و `runAgentJSON` (بقیه): استخراج JSON از پاسخ → `zod.parse` → retry با بازگرداندن متن خطا به مدل. از `generateObject` استفاده نکن.
 - یک حلقه‌ی تلاش واحد (`MAX_ATTEMPTS = 3`)، backoff، و `AbortSignal.timeout` روی هر فراخوانی (`CALL_TIMEOUT_MS`، پیش‌فرض ۹۰ ثانیه، قابل تنظیم با `AGENT_CALL_TIMEOUT_MS`). پاسخ خالی هم خطا حساب می‌شود.
 - `fetch` سفارشی، `body.reasoning = { effort: "low" }` را تزریق می‌کند و با spread، `signal` را هم منتقل می‌کند. **این هک را حذف نکن** و موقع ویرایش، انتقال `signal` را نشکن (بدونش تایم‌اوت کار نمی‌کند و استودیو در لودینگ گیر می‌کند).
-- مدل: `PIPELINE_MODEL` یا `google/gemini-2.5-flash`؛ `WRITER_MODEL` فقط برای نویسنده.
+- مدل: `PIPELINE_MODEL` یا `google/gemini-3.8-flash`؛ `WRITER_MODEL` فقط برای نویسنده.
 
 ### الگوی هر ایجنت
 فایل `src/lib/agents/<agent>.ts` با یک تابع `runX()`؛ اسکیمای Zod خروجی و `shapeHint` در `types.ts`؛ system prompt = متن ثابت + `COMPANY_PROFILE`/لحن از `src/lib/company.ts` + `lessonsBlockFor(agentId)`.
